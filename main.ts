@@ -22,6 +22,28 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Neon Surge pre-flight: fail fast with a plain message when an input the
+// handoff needs is missing, instead of copying a half-empty entry and
+// letting the dossier step report it second-hand.
+const neonSurgeEntry = 'Neon Surge';
+const neonSurgeIndex = join(here, 'game', 'index.html');
+const neonSurgeShotsDir = join(here, 'screenshots');
+const neonSurgeShots = existsSync(neonSurgeShotsDir)
+  ? readdirSync(neonSurgeShotsDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.(png|jpe?g)$/i.test(entry.name))
+      .map((entry) => entry.name)
+      .sort()
+  : [];
+const neonSurgeMissing: string[] = [];
+if (!existsSync(neonSurgeIndex) || !lstatSync(neonSurgeIndex).isFile()) neonSurgeMissing.push('game/index.html is missing or not a file');
+if (!existsSync(neonSurgeShotsDir) || !lstatSync(neonSurgeShotsDir).isDirectory()) neonSurgeMissing.push('screenshots/ is missing or not a directory');
+else if (neonSurgeShots.length < 1 || neonSurgeShots.length > 4) neonSurgeMissing.push(`screenshots/ holds ${neonSurgeShots.length} image file(s), expected 1-4`);
+if (neonSurgeMissing.length > 0) {
+  console.error(`Neon Surge pre-flight failed: ${neonSurgeMissing.join('; ')}`);
+  process.exit(1);
+}
+console.log(`${neonSurgeEntry} pre-flight ok: game/index.html present, ${neonSurgeShots.length} screenshot(s) found.`);
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
